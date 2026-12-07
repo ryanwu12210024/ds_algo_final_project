@@ -1,4 +1,4 @@
-# WTC11 minimap2 splice-alignment benchmark
+# minimap2 splice-alignment benchmark
 
 This repository runs two independent one-parameter sweeps on one ENCODE WTC11 PacBio cDNA replicate. The shared baseline is k15_m40. The run IDs, sampling seed, resource settings and paths are in [config.yaml](config.yaml). The file uses JSON syntax, a subset of YAML. The student authors the course report.
 
