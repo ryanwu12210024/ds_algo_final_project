@@ -1,0 +1,121 @@
+<div id="minimizer-walk">
+  <h2>From k-mers to a chain</h2>
+  <div class="text-small">Toy DNA · k = 3 bases · w = 3 overlapping k-mers</div>
+  <div class="viz-row mw-nav">
+    <button type="button" class="btn" data-prev aria-label="Previous step">Back</button>
+    <button type="button" class="btn btn-primary" data-next>Next</button>
+    <span class="tabular-nums" data-step></span>
+  </div>
+  <svg class="mw-drawing" role="img" aria-label="Sliding minimizer window and anchor chain"></svg>
+  <div class="mw-detail" aria-live="polite"></div>
+</div>
+<style>
+#minimizer-walk .mw-nav {margin-block:var(--font-size-base)}
+#minimizer-walk .mw-drawing {display:block;width:100%;overflow:visible;color:var(--foreground)}
+#minimizer-walk .mw-drawing text {fill:currentColor;font-family:inherit}
+#minimizer-walk .mw-drawing .dna {font-family:ui-monospace,monospace;font-weight:500}
+#minimizer-walk .mw-detail {margin-top:calc(.5 * var(--font-size-base))}
+</style>
+<script>
+(() => {
+  const root = document.getElementById('minimizer-walk');
+  const svg = root.querySelector('svg'), detail = root.querySelector('.mw-detail');
+  const prev = root.querySelector('[data-prev]'), next = root.querySelector('[data-next]');
+  const read = 'TGACGTACCA', ref = 'TACGTT' + read;
+  const k = 3, w = 3;
+  const word = (s,i) => s.slice(i,i+k);
+  function windows(s) {
+    return Array.from({length:s.length-k-w+2}, (_,start) => {
+      let best = start;
+      for(let i=start+1; i<start+w; i++) if(word(s,i)<word(s,best)) best=i;
+      return best;
+    });
+  }
+  const wins=windows(read), seeds=[...new Set(wins)], indexed=[...new Set(windows(ref))];
+  const hits=seeds.flatMap(q => indexed.filter(r => word(read,q)===word(ref,r)).map(r => ({q,r})));
+  const offsets = hits.map(h => h.r-h.q);
+  const bestOffset = offsets.reduce((best,d) => offsets.filter(x=>x===d).length > offsets.filter(x=>x===best).length ? d : best);
+  const last=wins.length+1;
+  const safe=n => Number.isInteger(n) && n>=0 && n<=last ? n : 0;
+  let step=safe(window.openai?.widgetState?.privateContent?.step);
+  const ink='var(--viz-series-1)', neutral='var(--muted-foreground)';
+  function el(tag, attrs, value) {
+    const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [a,v] of Object.entries(attrs)) e.setAttribute(a,v);
+    if(value!==undefined) e.textContent=value;
+    svg.appendChild(e);
+    return e;
+  }
+  function render() {
+    const width=Math.max(260,svg.clientWidth), left=12;
+    svg.replaceChildren();
+    const sketch=step<wins.length, chain=step===last;
+    const height=sketch?249:214;
+    svg.setAttribute('height',height);
+    svg.setAttribute('viewBox','0 0 '+width+' '+height);
+    function label(x,y,s,cls='',align='start') { el('text',{x,y,class:cls,'text-anchor':align},s); }
+    function rect(x,y,width,height,fill,opacity=1) { el('rect',{x,y,width,height,rx:3,fill,opacity}); }
+    function line(x1,y1,x2,y2,color,thick=1,dash='') {
+      el('line',{x1,y1,x2,y2,stroke:color,'stroke-width':thick,'stroke-dasharray':dash});
+    }
+    let caption;
+    if(sketch) {
+      const dx=Math.min(40,(width-2*left)/read.length), x=i=>left+(i+.5)*dx;
+      const best=wins[step], seen=[...new Set(wins.slice(0,step+1))];
+      label(left,16,'Read · window '+(step+1)+' of '+wins.length);
+      rect(left+step*dx,25,(k+w-1)*dx,29,ink,.17);
+      [...read].forEach((b,i)=>label(x(i),45,b,'dna','middle'));
+      label(left,84,'Overlapping 3-mers');
+      for(let j=0;j<w;j++) {
+        const i=step+j,y=109+j*29;
+        if(i===best) rect(left+i*dx,y-18,k*dx,24,ink,.23);
+        [...word(read,i)].forEach((b,a)=>label(x(i+a),y,b,'dna','middle'));
+        if(i===best) label(left+(i+k)*dx+4,y,'min','text-small');
+      }
+      label(left,201,'Distinct seeds so far · read start positions');
+      label(left,229,seen.map(q=>word(read,q)+' @'+(q+1)).join('     '),'dna');
+      caption=step>0 && best===wins[step-1] ? 'Same minimum, same read position. This window adds no new seed.' :
+        word(read,best)+' is the alphabetically smallest 3-mer in this window. Keep it at read position '+(best+1)+'.';
+    } else {
+      const dx=Math.min(38,(width-2*left)/ref.length), x=i=>left+(i+.5)*dx;
+      label(left,17,'Read · seed start positions');
+      label(left,193,'Reference · matching indexed seed starts');
+      const top=69,bottom=137;
+      const selected=h=>h.r-h.q===bestOffset;
+      const drawHit=h=>{
+        const good=chain&&selected(h);
+        line(x(h.q),top,x(h.r),bottom,good?ink:neutral,good?3:1,chain&&!good?'3 3':'');
+      };
+      hits.filter(h=>!selected(h)).forEach(drawHit);
+      hits.filter(selected).forEach(drawHit);
+      function track(s,positions,y,lettersY,numY) {
+        [...s].forEach((b,i)=>label(x(i),lettersY,b,'dna','middle'));
+        for(const i of positions){
+          el('circle',{cx:x(i),cy:y,r:3.5,fill:'currentColor'});
+          label(x(i),numY,i+1,'text-small','middle');
+        }
+      }
+      track(read,seeds,top,42,60);
+      track(ref,[...new Set(hits.map(h=>h.r))],bottom,173,155);
+      caption=chain ? 'Solid chain: read 3, 4, 7 → reference 9, 10, 13. All three advance together; the dashed alternatives lose that spacing.' :
+        'Each line is one anchor. ACG at read position 3 hits reference positions 2 and 9; one seed alone leaves the location ambiguous.';
+    }
+    el('title',{},caption);
+    svg.setAttribute('aria-label',caption);
+    detail.textContent=caption;
+    root.querySelector('[data-step]').textContent=sketch?'Select a minimizer':chain?'Chain compatible anchors':'Look up the seeds';
+    prev.disabled=step===0; next.disabled=step===last;
+    next.textContent=step===wins.length-1?'Find anchors':step===wins.length?'Show chain':'Next';
+  }
+  function move(d) {
+    step=safe(step+d);render();
+    window.openai?.setWidgetState?.({privateContent:{step}})?.catch(()=>{});
+  }
+  prev.addEventListener('click',()=>move(-1)); next.addEventListener('click',()=>move(1));
+  window.addEventListener('openai:set_globals',e=>{
+    if(e.detail?.globals?.widgetState){step=safe(e.detail.globals.widgetState.privateContent?.step);render();}
+  });
+  new ResizeObserver(render).observe(root.querySelector('.mw-nav'));
+  render();
+})();
+</script>

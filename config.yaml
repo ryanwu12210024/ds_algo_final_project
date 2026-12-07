@@ -1,0 +1,19 @@
+{
+  "paths": {
+    "original": "data/ENCFF563QZR.fastq",
+    "sample": "data/pacbio_10pct.fastq.gz",
+    "prior_sample": "data/pacbio_10pct.fastq",
+    "reference": "reference/lrgasp_grch38_sirvs.fasta.gz",
+    "annotation": "reference/lrgasp_gencode_v38_sirvs.gtf.gz",
+    "sirv_annotation": "reference/lrgasp_sirvs4.gtf.gz",
+    "output": "."
+  },
+  "sample_size": 262032, "seed": 42, "pilot_size": 10000,
+  "preset": "splice:hq", "threads": 4, "sort_threads": 2, "sort_memory": "256M",
+  "w": 5, "baseline": "k15_m40", "strand_flag": "-ub",
+  "k_values": [13,15,17,19], "m_values": [20,40,80,160,320,640],
+  "run_ids": ["k15_m40","k15_m20","k15_m80","k15_m160","k15_m320","k15_m640","k13_m40","k17_m40","k19_m40"],
+  "timing_repetitions": 5, "bootstrap_repetitions": 2000,
+  "min_spliced_sirv_reads_for_ci": 30,
+  "disk_reserve_gib": 4, "index_workspace_gib": 12, "max_swap_growth_gib": 2
+}

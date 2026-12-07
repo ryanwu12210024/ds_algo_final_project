@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+if [ -n "${BENCH_PYTHON:-}" ]; then
+    exec "$BENCH_PYTHON" "$(dirname "$0")/benchmark.py" "$@"
+fi
+if command -v python3 >/dev/null && python3 -c 'import pandas, scipy, matplotlib' >/dev/null 2>&1; then
+    exec python3 "$(dirname "$0")/benchmark.py" "$@"
+fi
+if [ -x "$HOME/miniconda3/bin/python" ]; then
+    exec "$HOME/miniconda3/bin/python" "$(dirname "$0")/benchmark.py" "$@"
+fi
+exec python3 "$(dirname "$0")/benchmark.py" "$@"
